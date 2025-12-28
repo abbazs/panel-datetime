@@ -26,6 +26,12 @@ public class DateTime.Widgets.PanelLabel : Gtk.Box {
     public bool clock_show_seconds { get; set; }
     public bool clock_show_weekday { get; set; }
 
+    private const string[] ADDITIONAL_TIMEZONES = {
+        "Asia/Chennai",
+        "Europe/London",
+        "America/New_York"
+    };
+
     construct {
         date_label = new Gtk.Label (null) {
             margin_end = 12
@@ -76,7 +82,29 @@ public class DateTime.Widgets.PanelLabel : Gtk.Box {
         date_label.label = time_manager.format (date_format);
 
         string time_format = Granite.DateTime.get_default_time_format (time_manager.is_12h, clock_show_seconds);
-        time_label.label = GLib.Markup.printf_escaped ("<span font_features='tnum'>%s</span>", time_manager.format (time_format));
+        
+        var now = time_manager.get_current_time ();
+        string[] time_strings = {};
+        
+        time_strings += time_manager.format (time_format);
+        
+        foreach (var tz_id in ADDITIONAL_TIMEZONES) {
+            try {
+                var tz = new GLib.TimeZone.identifier (tz_id);
+                if (tz != null) {
+                    var tz_time = now.to_timezone (tz);
+                    string time_str = tz_time.format (time_format);
+                    time_strings += time_str;
+                }
+            } catch (Error e) {
+                warning ("Failed to load timezone %s: %s", tz_id, e.message);
+            }
+        }
+        
+        if (time_strings.length > 0) {
+            string combined_time = string.joinv (" | ", time_strings);
+            time_label.label = GLib.Markup.printf_escaped ("<span font_features='tnum'>%s</span>", combined_time);
+        }
     }
 
     private void on_pressed () {
